@@ -37,5 +37,5 @@ customers, one shared device, voided by the reviewer) is found in full (`demo_tr
 
 - Device ids are what the browser reports; a fraudster who clears them is not linked. IP address is not used as a link
   yet, because many honest customers share one.
-- No claim is made that the ring facts improve the analyst's agreement with the labelled cases: the 30-case table
-  (`docs/ai-evaluation.md`) has no ring facts, so it is unchanged. Adding labelled ring cases is the next step.
+- No claim is made that the ring facts improve the analyst's agreement with the labelled cases. The held-out set
+  (`docs/ai-evaluation.md`, 2026-12-31) has 9 cases with linked accounts, but it was not run without the ring facts.

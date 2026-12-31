@@ -1,5 +1,6 @@
 # Builds the only input the AI analyst ever sees. Every value is a band, a flag, a rule name or a model label:
-# no user id, email, IP address, device id or transaction id leaves the server.
+# no user id, email, IP address, device id or transaction id leaves the server. Never add text a customer can write:
+# planted text turned held payments into approvals in the benchmark (docs/ai-evaluation.md, *Planted instructions*).
 class AiFactsBuilder
   def initialize(transaction, user, stats, rule_results)
     @transaction = transaction
