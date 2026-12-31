@@ -1,20 +1,23 @@
 module AiEval
-  # Reads the answer of Jaeger's /api/traces and says what a person would look for: how long analyst calls take, what
-  # they cost, which was the slowest and which failed, each with its steps.
+  # Reads traces in OpenTelemetry's JSON (the answer of Jaeger's /api/v3/traces) and says what a person would look for:
+  # how long analyst calls take, what they cost, which was the slowest and which failed, each with its steps.
   class TraceReport
     # USD per million tokens, input and output, paid standard tier (https://ai.google.dev/gemini-api/docs/pricing, read
     # 2026-12-31). The demo runs on the free tier, so this is what the same calls would cost.
     PRICES = { "gemini-3.1-flash-lite" => [ 0.25, 1.50 ], "gemini-3.5-flash-lite" => [ 0.30, 2.50 ] }.freeze
 
-    Span = Struct.new(:id, :parent, :name, :start, :ms, :tags, keyword_init: true) do
-      def failed? = tags["otel.status_code"] == "ERROR"
+    STATUS_ERROR = 2
+
+    Span = Struct.new(:trace_id, :id, :parent, :name, :start, :ms, :status, :tags, keyword_init: true) do
+      def failed? = status["code"] == STATUS_ERROR
       def tokens = [ tags["gen_ai.usage.input_tokens"].to_i, tags["gen_ai.usage.output_tokens"].to_i ]
       def model_call? = tags.key?("gen_ai.request.model")
     end
 
-    def initialize(jaeger)
-      @traces = jaeger.fetch("data").map { |trace| spans(trace) }.select { |trace| root(trace).name.start_with?("analyst.") }
-                      .sort_by { |trace| root(trace).ms }
+    def initialize(response)
+      raw = response.fetch("result").fetch("resourceSpans").flat_map { |r| r["scopeSpans"] }.flat_map { |s| s["spans"] }
+      @traces = raw.map { |span| read(span) }.group_by(&:trace_id).values
+                   .select { |trace| root(trace).name.start_with?("analyst.") }.sort_by { |trace| root(trace).ms }
     end
 
     def to_s
@@ -48,17 +51,17 @@ module AiEval
 
     def tree(trace, span = root(trace), depth = 1)
       details = [ "#{span.ms} ms", ("#{span.tokens.first} in, #{span.tokens.last} out" if span.tokens.sum.positive?),
-                  span.tags["error.type"], span.tags["analyst.action"], (span.tags["otel.status_description"] if span.failed? && depth == 1) ]
+                  span.tags["error.type"], span.tags["analyst.action"], (span.status["message"] if span.failed? && depth == 1) ]
       children = trace.select { |child| child.parent == span.id }.sort_by(&:start)
       [ "#{'  ' * depth}#{span.name}: #{details.compact.join(', ')}", *children.map { |child| tree(trace, child, depth + 1) } ].join("\n")
     end
 
-    def spans(trace)
-      trace.fetch("spans").map do |span|
-        Span.new(id: span["spanID"], parent: span["references"].to_a.find { |r| r["refType"] == "CHILD_OF" }&.dig("spanID"),
-                 name: span["operationName"], start: span["startTime"], ms: (span["duration"] / 1000.0).round,
-                 tags: span["tags"].to_h { |tag| [ tag["key"], tag["value"] ] })
-      end
+    # A value is one typed pair, for example { "intValue" => "700" }; 64-bit numbers arrive as strings.
+    def read(span)
+      start, finish = span.values_at("startTimeUnixNano", "endTimeUnixNano").map(&:to_i)
+      Span.new(trace_id: span["traceId"], id: span["spanId"], parent: span["parentSpanId"].presence, name: span["name"],
+               start: start, ms: ((finish - start) / 1_000_000.0).round, status: span["status"].to_h,
+               tags: span["attributes"].to_a.to_h { |pair| [ pair["key"], pair["value"].values.first ] })
     end
   end
 end

@@ -4,6 +4,10 @@ name: AI traces
 # Manual, because every run spends free-tier quota.
 on:
   workflow_dispatch:
+    inputs:
+      model:
+        description: Gemini model to trace
+        default: gemini-3.5-flash-lite
   push:
     branches: ["trace/**"]
 
@@ -40,7 +44,7 @@ jobs:
       DATABASE_USER: postgres
       DATABASE_PASSWORD: postgres
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GEMINI_MODEL: gemini-3.5-flash-lite # the live demo's model
+      GEMINI_MODEL: ${{ inputs.model || 'gemini-3.5-flash-lite' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
@@ -55,7 +59,9 @@ jobs:
           OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
       - name: Report from the traces alone
         run: |
-          curl -fsS "http://localhost:16686/api/traces?service=sentrix-api&limit=100" -o "$RUNNER_TEMP/traces.json"
+          curl -fsS -G http://localhost:16686/api/v3/traces -o "$RUNNER_TEMP/traces.json" \
+            -d query.serviceName=sentrix-api -d query.searchDepth=100 \
+            -d "query.startTimeMin=$(date -u -d '1 hour ago' +%FT%TZ)" -d "query.startTimeMax=$(date -u +%FT%TZ)"
           TRACES="$RUNNER_TEMP/traces.json" bin/rails ai:trace_report | tee "$RUNNER_TEMP/report.txt"
       - uses: actions/upload-artifact@v4
         with:

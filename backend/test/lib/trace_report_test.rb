@@ -1,10 +1,10 @@
 require "test_helper"
 
 class TraceReportTest < ActiveSupport::TestCase
-  def span(id, name, ms, parent: nil, start: 0, **tags)
-    { "spanID" => id, "operationName" => name, "startTime" => start, "duration" => ms * 1000,
-      "references" => parent ? [ { "refType" => "CHILD_OF", "spanID" => parent } ] : [],
-      "tags" => tags.map { |key, value| { "key" => key.to_s, "value" => value } } }
+  def span(id, name, ms, parent: nil, error: nil, **tags)
+    { "spanId" => id, "parentSpanId" => parent, "name" => name, "startTimeUnixNano" => "0", "endTimeUnixNano" => (ms * 1_000_000).to_s,
+      "status" => error ? { "code" => 2, "message" => error } : {},
+      "attributes" => tags.map { |key, value| { "key" => key.to_s, "value" => value.is_a?(Integer) ? { "intValue" => value.to_s } : { "stringValue" => value } } } }.compact
   end
 
   def call(ms, model: "gemini-3.5-flash-lite", **tags)
@@ -13,11 +13,14 @@ class TraceReportTest < ActiveSupport::TestCase
 
   def answered(ms) = [ span("r", "analyst.verdict", ms, "analyst.action": "review"), call(ms - 1, "gen_ai.usage.input_tokens": 1_000, "gen_ai.usage.output_tokens": 100) ]
 
-  def report(*traces) = AiEval::TraceReport.new({ "data" => traces.map { |spans| { "spans" => spans } } }).to_s
+  def report(*traces)
+    spans = traces.each_with_index.flat_map { |trace, index| trace.map { |span| span.merge("traceId" => index.to_s) } }
+    AiEval::TraceReport.new({ "result" => { "resourceSpans" => [ { "scopeSpans" => [ { "spans" => spans } ] } ] } }).to_s
+  end
 
   test "names the slowest and the failed call with their steps, and prices the answered ones" do
-    failed = [ span("r", "analyst.verdict", 51, "otel.status_code": "ERROR", "otel.status_description": "Gemini request failed: Net::ReadTimeout"),
-               call(50, "error.type": "Net::ReadTimeout", "otel.status_code": "ERROR") ]
+    failed = [ span("r", "analyst.verdict", 51, error: "Gemini request failed: Net::ReadTimeout"),
+               call(50, error: "Unhandled exception", "error.type": "Net::ReadTimeout") ]
     text = report(answered(900), answered(2_400), failed)
 
     assert_includes text, "traces: 3, failed: 1"

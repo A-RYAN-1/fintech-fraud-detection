@@ -67,7 +67,7 @@ namespace :ai do
     OpenTelemetry.tracer_provider.force_flush
   end
 
-  desc "Read traces saved from Jaeger's API (TRACES=file) and print latency, tokens, cost, the slowest call and every failed one"
+  desc "Read traces saved from Jaeger's /api/v3/traces (TRACES=file) and print latency, tokens, cost, the slowest call and every failed one"
   task trace_report: :environment do
     puts AiEval::TraceReport.new(JSON.parse(File.read(ENV.fetch("TRACES")))).to_s
   end
