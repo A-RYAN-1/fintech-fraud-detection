@@ -29,14 +29,6 @@ class TransactionRiskEvaluator
     raise e
   end
 
-  private
-
-  # The verdict is stored and shown next to the rules decision; it does not change the status in this layer.
-  def add_ai_verdict(rule_results, stats)
-    verdict = AiAnalyst.new.verdict(AiFactsBuilder.new(@transaction, @user, stats, rule_results).facts)
-    verdict ? rule_results.merge(ai: verdict) : rule_results
-  end
-
   # The model may lift a SUCCESS to FLAGGED and explain itself; it never blocks and never lowers a rule result.
   def add_ml_score(rule_results, stats)
     vector = MlFeatureBuilder.new(@transaction, @user, stats).vector
@@ -51,5 +43,13 @@ class TransactionRiskEvaluator
       risk_score: RiskRuleConfig.get(:flag_threshold).to_i,
       triggered_rules: rule_results[:triggered_rules] + [ "ML_RISK_SCORE" ]
     )
+  end
+
+  private
+
+  # The verdict is stored and shown next to the rules decision; it does not change the status in this layer.
+  def add_ai_verdict(rule_results, stats)
+    verdict = AiAnalyst.new.verdict(AiFactsBuilder.new(@transaction, @user, stats, rule_results).facts)
+    verdict ? rule_results.merge(ai: verdict) : rule_results
   end
 end

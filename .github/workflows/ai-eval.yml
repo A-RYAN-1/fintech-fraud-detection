@@ -1,0 +1,54 @@
+name: AI evaluation
+
+# Runs the analyst benchmark against the real Gemini API. Manual, because every run spends free-tier quota.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Gemini model to measure
+        default: gemini-3.1-flash-lite
+  push:
+    branches: ["eval/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RAILS_ENV: test
+      DATABASE_HOST: localhost
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ inputs.model || 'gemini-3.1-flash-lite' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+          working-directory: backend
+      - name: Prepare the test database
+        run: bin/rails db:test:prepare
+      - name: Benchmark
+        run: bin/rails ai:benchmark
+        env:
+          AI_EVAL_OUT: ${{ runner.temp }}/ai-eval.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-eval-${{ github.run_id }}
+          path: ${{ runner.temp }}/ai-eval.json

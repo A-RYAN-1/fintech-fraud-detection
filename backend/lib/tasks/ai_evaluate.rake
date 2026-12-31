@@ -35,4 +35,20 @@ namespace :ai do
     scored.reject { |r| r[:ai] == r[:label] }.each { |r| puts "  #{r[:id]} label=#{r[:label]} rules=#{r[:rules]} ai=#{r[:ai]} (#{r[:confidence]}): #{r[:why]}" }
     File.write(ENV["AI_EVAL_OUT"], JSON.pretty_generate(rows)) if ENV["AI_EVAL_OUT"]
   end
+
+  desc "Held-out benchmark: rules alone against the analyst, repeat runs and planted injections (calls Gemini)"
+  task benchmark: :environment do
+    abort "GEMINI_API_KEY is not set" unless GeminiClient.configured?
+
+    situations = JSON.parse(File.read(Rails.root.join("test/fixtures/files/ai_eval_heldout.json")))
+    guard = AnalystGuard.new(failure_threshold: 1_000, capacity: 1_000, refill_per_minute: 1_000)
+    report = AiEval::Benchmark.new(
+      analyst: AiAnalyst.new(client: GeminiClient.new(timeout: 30, fallback_models: ""), guard: guard),
+      situations: situations,
+      repeats: Integer(ENV.fetch("AI_EVAL_REPEATS", "3")),
+      pause: Float(ENV.fetch("AI_EVAL_PAUSE", "7"))
+    ).run
+    puts JSON.pretty_generate(report[:summary])
+    File.write(ENV["AI_EVAL_OUT"], JSON.pretty_generate(report)) if ENV["AI_EVAL_OUT"]
+  end
 end
