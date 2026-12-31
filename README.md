@@ -56,7 +56,7 @@
   <br><sub>Demo video, 3:00: one purchase through a customer, a reviewer and an admin on the PayPal sandbox, then agents, rule changes and the feedback loop. Synthetic voice.</sub>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-31 &middot; Live on free tiers (Vercel, Render, Neon)</sub></p>
+<p align="center"><sub>Last updated: 2027-01-01 &middot; Live on free tiers (Vercel, Render, Neon)</sub></p>
 
 ---
 
@@ -91,7 +91,7 @@ This project began before the hackathon period as a rules-based risk-scoring app
 | Product and UX | A public tour with live counts and one-click sandbox sign-in, a guided path through the demo for each role, a redesigned case card (signal cards, tabbed investigation, decision bar), and a design pass over the whole app | [#99](../../pull/99), [#100](../../pull/100), [#101](../../pull/101), [#102](../../pull/102), [#103](../../pull/103), [#104](../../pull/104) |
 | AI resilience | Fallback Gemini models when one is out of quota or busy, a 20 s wait for reviewer-started calls, the analyst's read of held demo cases, no rate on the Feedback page below 5 decisions | [#106](../../pull/106), [#107](../../pull/107), [#108](../../pull/108) |
 
-Measured, with the source page for each: on 40 held-out cases the AI analyst agrees with the label in 34 against 29 for the rules alone, with overlapping intervals (71 to 93% and 57 to 84%), so a likely gain and not a proven one, and the model the live demo runs scores 31 ([docs/ai-evaluation.md](docs/ai-evaluation.md)); a verdict took 1.0 s at the median and would cost $0.0009 at the paid price, over 12 traced calls ([docs/analyst-tracing.md](docs/analyst-tracing.md)); the grounding check accepted 10 of 10 faithful texts and rejected 12 of 12 planted fabrications in its synthetic corpus ([docs/analyst-grounding.md](docs/analyst-grounding.md)); list and staff pages stay flat to 40 requests a second at 0.5 CPU with no server errors ([docs/performance.md](docs/performance.md)). Not claimed: a live rejection rate for the AI, an accuracy gain from similar cases (equal to the baseline on 9 cases), or any figure from the demo reviewer decisions, which are scripted.
+Measured, with the source page for each: on 40 held-out cases the AI analyst agrees with the label in 34 against 29 for the rules alone, with overlapping intervals (71 to 93% and 57 to 84%), so a likely gain and not a proven one ([docs/ai-evaluation.md](docs/ai-evaluation.md)); a verdict took 1.0 s at the median and would cost $0.0006 at the paid price, over 12 traced calls ([docs/analyst-tracing.md](docs/analyst-tracing.md)); the grounding check accepted 10 of 10 faithful texts and rejected 12 of 12 planted fabrications in its synthetic corpus ([docs/analyst-grounding.md](docs/analyst-grounding.md)); list and staff pages stay flat to 40 requests a second at 0.5 CPU with no server errors ([docs/performance.md](docs/performance.md)). Not claimed: a live rejection rate for the AI, an accuracy gain from similar cases (equal to the baseline on 9 cases), or any figure from the demo reviewer decisions, which are scripted.
 
 To try it: open the [tour](https://fintech-fraud-detection-aryan.vercel.app/tour) and sign in as the customer, reviewer or admin with one click; a guide bar then walks each role through the app page by page. As Admin, open Agents for four mandates and Review Queue for a payment an agent made from an unused device. `bin/rails demo:traffic` seeds that data locally and `bin/rails demo:clean` removes it.
 
@@ -542,8 +542,8 @@ free tiers since 2026-10-15. Checked live that day: sign-in, session cookie, tra
 - The PayPal webhook receiver is tested, but production has not yet recorded a signed live delivery.
 - The AI analyst can be talked out of a hold by text planted in its facts: in a benchmark the live prompt held 34 of 80 times.
   No text a customer writes reaches it today and its verdict cannot release a payment ([docs/ai-evaluation.md](docs/ai-evaluation.md#planted-instructions)).
-- The live demo runs `gemini-3.5-flash-lite`, which scored 31 of 40 in the benchmark against 34 for `gemini-3.1-flash-lite`, no
-  better than the rules and risk model together, and changed its answer between runs in 8 cases of 40.
+- The live demo runs the benchmarked model, `gemini-3.1-flash-lite`, since 2027-01-01. When it is out of quota the demo falls back to
+  `gemini-3.5-flash-lite`, which scored 31 of 40 against 34 and changed its answer between runs in 8 cases of 40.
 - The Gemini free tier has a small daily quota per model; when every model refuses, the analyst falls back to the
   rules-only text and says so.
 - CI runs the tests and the build only; lint, Brakeman and bundler-audit join once their existing findings are fixed.

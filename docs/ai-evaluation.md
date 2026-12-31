@@ -43,11 +43,11 @@ The data rule was written after reading the failures of the known five. The unse
 
 **The rule is not in the live prompt.** It changed two clean cases for the worse (H17 from review to approve, H23 from review to block), which is within the noise of 40 cases but buys nothing while no text can reach the model. It is required, and must be measured again, before any fact carries text a customer can write. It would lower the risk, not remove it.
 
-### The live demo's model
+### The model the demo ran until 2027-01-01
 
-The same benchmark on `gemini-3.5-flash-lite`, the model the live demo runs (2026-12-31, 120 of 120 calls answered):
+The same benchmark on `gemini-3.5-flash-lite`, the live demo's model at the time (2026-12-31, 120 of 120 calls answered):
 
-| | `gemini-3.1-flash-lite` | `gemini-3.5-flash-lite` (live) |
+| | `gemini-3.1-flash-lite` | `gemini-3.5-flash-lite` |
 |---|---|---|
 | Agrees with the label | 34 of 40 (71% to 93%) | 31 of 40 (63% to 88%) |
 | approve (14), review (12), block (14) | 14, 9, 11 | 13, 10, 8 |
@@ -55,7 +55,7 @@ The same benchmark on `gemini-3.5-flash-lite`, the model the live demo runs (202
 | Cases that changed their answer between three runs | 1 | 8 |
 | Known, unseen planted texts held | 22 of 40, 12 of 40 | 23 of 40, 16 of 40 |
 
-On the live model the analyst is no better than the rules and risk model together (also 31 of 40), and its answers are less stable. The intervals overlap, so the gap in agreement may be noise.
+On that model the analyst is no better than the rules and risk model together (also 31 of 40), and its answers are less stable. The intervals overlap, so the gap in agreement may be noise. The demo was switched to `gemini-3.1-flash-lite` on 2027-01-01 for its steadier answers and lower cost; the old model is now the first fallback.
 
 ### Limits of this benchmark
 
@@ -103,4 +103,4 @@ A09 and R10 are the cases built to be over-flagged by the rules; the analyst rep
 
 ## Production model note (2026-12-31)
 
-The held-out benchmark was run on `gemini-3.1-flash-lite` and on the live demo's model; the development cases on `gemini-3.1-flash-lite` only. The live demo runs `gemini-3.5-flash-lite`, set through `GEMINI_MODEL` (read from the live status endpoint on 2026-12-31, when it answered a reviewer's question about a held case in 1.7 s, one call). In November it ran `gemini-3-flash-preview`, so older stored verdicts name that model. Each figure on this page is claimed only for the model it was measured on.
+The held-out benchmark was run on `gemini-3.1-flash-lite` and on `gemini-3.5-flash-lite`; the development cases on `gemini-3.1-flash-lite` only. The live demo runs `gemini-3.1-flash-lite` since 2027-01-01, set through `GEMINI_MODEL` (read from the live status endpoint that day, when it answered a reviewer's question about a held case in 1.4 s, one call, and passed the grounding check). Until then it ran `gemini-3.5-flash-lite`. In November it ran `gemini-3-flash-preview`, so older stored verdicts name that model. Each figure on this page is claimed only for the model it was measured on.
