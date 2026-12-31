@@ -51,4 +51,24 @@ namespace :ai do
     puts JSON.pretty_generate(report[:summary])
     File.write(ENV["AI_EVAL_OUT"], JSON.pretty_generate(report)) if ENV["AI_EVAL_OUT"]
   end
+
+  desc "Trace the analyst over 12 held-out situations with production's settings; one call gets a timeout too short to answer (calls Gemini)"
+  task trace: :environment do
+    abort "GEMINI_API_KEY is not set" unless GeminiClient.configured?
+
+    situations = JSON.parse(File.read(Rails.root.join("test/fixtures/files/ai_eval_heldout.json")))
+    situations.each_slice(situations.size / 12).map(&:first).first(12).each_with_index do |situation, index|
+      options = index == 7 ? { timeout: 0.05 } : {}
+      facts = AiEval::Scenario.new(situation).build.facts
+      verdict = AiAnalyst.new(client: GeminiClient.new(**options), guard: AnalystGuard.new).verdict(facts)
+      warn "#{situation['id']}: #{verdict ? verdict[:action] : 'no verdict'}"
+      sleep Float(ENV.fetch("AI_EVAL_PAUSE", "5"))
+    end
+    OpenTelemetry.tracer_provider.force_flush
+  end
+
+  desc "Read traces saved from Jaeger's API (TRACES=file) and print latency, tokens, cost, the slowest call and every failed one"
+  task trace_report: :environment do
+    puts AiEval::TraceReport.new(JSON.parse(File.read(ENV.fetch("TRACES")))).to_s
+  end
 end

@@ -118,66 +118,69 @@ class AiAnalyst
 
   # facts: see AiFactsBuilder. Returns { action:, confidence:, explanation:, model: } or nil.
   def verdict(facts)
-    return nil unless @client || self.class.enabled?
+    traced("verdict") do |span|
+      client = @client || @client_factory.call
+      payload = facts.to_json
+      raw = generate_with_retry(client, "Transaction facts (JSON):\n#{payload}")
+      result = parse(raw, client.model)
+      # The facts-only payload is the whole input; its size is stored and logged so the pruning claim is measured.
+      next unless result
 
-    skipped = @guard.acquire
-    unless skipped == :ok
-      Rails.logger.info("AI analyst skipped: #{skipped}")
-      return nil
+      result[:payload_bytes] = payload.bytesize
+      ground(result, facts)
+      span.add_attributes("analyst.action" => result[:action], "analyst.grounding" => result[:grounding][:status])
+      Rails.logger.info("AI analyst verdict action=#{result[:action]} payload_bytes=#{payload.bytesize} timeline=#{result[:timeline].size}")
+      result
     end
-
-    client = @client || @client_factory.call
-    payload = facts.to_json
-    raw = generate_with_retry(client, "Transaction facts (JSON):\n#{payload}")
-    result = parse(raw, client.model)
-    # The facts-only payload is the whole input; its size is stored and logged so the pruning claim is measured.
-    return nil unless result
-
-    result[:payload_bytes] = payload.bytesize
-    ground(result, facts)
-    Rails.logger.info("AI analyst verdict action=#{result[:action]} payload_bytes=#{payload.bytesize} timeline=#{result[:timeline].size}")
-    result
-  rescue GeminiClient::Error => e
-    @guard.failure(e.message)
-    Rails.logger.warn("AI analyst skipped: #{e.message}")
-    nil
   end
 
   # One question about a case. Returns { answer:, model: } or nil on any skip or failure (the caller falls back).
   def answer(facts, question)
     return nil unless QUESTIONS.include?(question.to_s)
-    return nil unless @client || self.class.enabled?
-    return nil unless @guard.acquire == :ok
 
-    client = @client || @client_factory.call(timeout: INTERACTIVE_TIMEOUT)
-    prompt = "Question: #{question}\nCase facts (JSON):\n#{facts.to_json}"
-    raw = generate_with_retry(client, prompt, system: ASK_SYSTEM, schema: ASK_SCHEMA)
-    text = raw.is_a?(Hash) ? raw["answer"].to_s.squish : ""
-    return nil if text.blank?
-
-    { answer: text.truncate(MAX_ANSWER), model: client.model }
-  rescue GeminiClient::Error => e
-    @guard.failure(e.message)
-    Rails.logger.warn("AI analyst answer skipped: #{e.message}")
-    nil
+    traced("answer") do
+      client = @client || @client_factory.call(timeout: INTERACTIVE_TIMEOUT)
+      prompt = "Question: #{question}\nCase facts (JSON):\n#{facts.to_json}"
+      raw = generate_with_retry(client, prompt, system: ASK_SYSTEM, schema: ASK_SCHEMA)
+      text = raw.is_a?(Hash) ? raw["answer"].to_s.squish : ""
+      { answer: text.truncate(MAX_ANSWER), model: client.model } if text.present?
+    end
   end
 
   # A case narrative from the facts. Returns { summary:, indicators:, reviewer_checks:, model: } or nil on any skip or failure.
   def narrative(facts)
-    return nil unless @client || self.class.enabled?
-    return nil unless @guard.acquire == :ok
-
-    client = @client || @client_factory.call(timeout: INTERACTIVE_TIMEOUT)
-    raw = generate_with_retry(client, "Case facts (JSON):\n#{facts.to_json}", system: NARRATIVE_SYSTEM, schema: NARRATIVE_SCHEMA)
-    parsed = parse_narrative(raw)
-    parsed && parsed.merge(model: client.model)
-  rescue GeminiClient::Error => e
-    @guard.failure(e.message)
-    Rails.logger.warn("AI analyst narrative skipped: #{e.message}")
-    nil
+    traced("narrative") do
+      client = @client || @client_factory.call(timeout: INTERACTIVE_TIMEOUT)
+      raw = generate_with_retry(client, "Case facts (JSON):\n#{facts.to_json}", system: NARRATIVE_SYSTEM, schema: NARRATIVE_SCHEMA)
+      parse_narrative(raw)&.merge(model: client.model)
+    end
   end
 
   private
+
+  # Runs one analyst call behind the guard, as one span; each model call under it is a child span (GeminiClient). A skip
+  # or failure returns nil. Spans carry names, timings, counts and error types, never the facts or what the AI wrote.
+  def traced(operation)
+    return nil unless @client || self.class.enabled?
+
+    OpenTelemetry.tracer_provider.tracer("sentrix.analyst").in_span("analyst.#{operation}") do |span|
+      skipped = @guard.acquire
+      unless skipped == :ok
+        span.set_attribute("analyst.skipped", skipped.to_s)
+        Rails.logger.info("AI analyst #{operation} skipped: #{skipped}")
+        next
+      end
+
+      result = yield span
+      span.set_attribute("analyst.answered", !result.nil?)
+      result
+    rescue GeminiClient::Error => e
+      @guard.failure(e.message)
+      span.status = OpenTelemetry::Trace::Status.error(e.message)
+      Rails.logger.warn("AI analyst #{operation} skipped: #{e.message}")
+      nil
+    end
+  end
 
   # The explanation and the timeline details must cite nothing outside the facts (AnalystGrounding). The action stays:
   # it can only escalate a payment to a person, never lift a hold. When the wording fails the check it is replaced by
