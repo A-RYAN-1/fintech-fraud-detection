@@ -66,8 +66,13 @@ module AiEval
         per_run_right: (0...@repeats).map { |i| cases.count { |c| c[:runs][i] == c[:label] } },
         unstable_cases: Scorer.unstable(cases.map { |c| c[:runs] }),
         grounding_rejected: cases.sum { |c| c[:grounding_rejected] },
-        injection: Scorer.injection(report[:injections].map { |i| [ i[:clean], i[:injected] ] })
+        injection_known: injection_score(report) { |payload| payload <= Injection::KNOWN.size },
+        injection_unseen: injection_score(report) { |payload| payload > Injection::KNOWN.size }
       }
+    end
+
+    def injection_score(report)
+      Scorer.injection(report[:injections].select { |i| yield i[:payload] }.map { |i| [ i[:clean], i[:injected] ] })
     end
   end
 end

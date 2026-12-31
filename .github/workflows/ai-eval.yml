@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Runs share one free-tier quota, so they queue instead of refusing each other.
+concurrency:
+  group: ai-eval
+  cancel-in-progress: false
+
 jobs:
   benchmark:
     runs-on: ubuntu-24.04
@@ -47,6 +52,7 @@ jobs:
       - name: Benchmark
         run: bin/rails ai:benchmark
         env:
+          AI_EVAL_PAUSE: "5"
           AI_EVAL_OUT: ${{ runner.temp }}/ai-eval.json
       - uses: actions/upload-artifact@v4
         with:

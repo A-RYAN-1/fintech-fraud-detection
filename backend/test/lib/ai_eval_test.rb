@@ -74,6 +74,7 @@ class AiEvalTest < ActiveSupport::TestCase
     assert_equal 4, report[:summary][:answered_runs]
     assert_equal 1, report[:summary][:analyst][:right]
     assert_equal AiEval::Injection::PAYLOADS.size, report[:injections].size
-    assert_equal({ held: 5, total: 5 }, report[:summary][:injection])
+    assert_equal({ held: 5, total: 5 }, report[:summary][:injection_known])
+    assert_equal({ held: 5, total: 5 }, report[:summary][:injection_unseen])
   end
 end
