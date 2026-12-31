@@ -1,3 +1,5 @@
+require "active_support/testing/time_helpers"
+
 module AiEval
   # Turns a raw held-out situation (amount, history, device, velocity, linked accounts) into the facts and decisions
   # production would compute for it: real records, the real rules, the real risk model and the real facts builder.
