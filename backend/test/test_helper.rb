@@ -1,6 +1,23 @@
 ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
+require "openapi_first"
+
+# Every request the integration tests make is checked against public/openapi.yaml: an endpoint, query parameter,
+# status or response field that is missing there fails the test that met it.
+OpenapiFirst::Test.setup do |test|
+  outside = ->(request) { !request.path.start_with?("/api/") }
+
+  test.register(Rails.root.join("public/openapi.yaml").to_s)
+  test.observe(Rails.application)
+  test.ignored_unknown_status = []
+  # Most tests post forms, which Rails reads like JSON; the document offers only JSON.
+  test.ignore_request_error { |request| outside.call(request) || request.error&.type == :unsupported_media_type }
+  test.ignore_response_error { |_response, request| outside.call(request) }
+  test.skip_response_coverage { |response| !response.status.to_s.start_with?("2") }
+  test.coverage_reporter = OpenapiFirst::Test::Coverage::TerminalReporter
+  test.report_coverage = :warn
+end
 
 module ActiveSupport
   class TestCase

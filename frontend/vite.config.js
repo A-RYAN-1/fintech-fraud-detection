@@ -8,7 +8,14 @@ export default defineConfig({
             "@": path.resolve(__dirname, "./src"),
         },
     },
+    build: {
+        rollupOptions: {
+            input: ["index.html", "api-docs/index.html"],
+        },
+    },
     server: {
+        // The API page reads backend/public/openapi.yaml.
+        fs: { allow: [".."] },
         port: 5173,
         open: true,
     },
