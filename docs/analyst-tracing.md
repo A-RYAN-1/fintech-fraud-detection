@@ -29,7 +29,7 @@ Then open <http://localhost:16686>, or save `/api/v3/traces` for the service to 
 
 ## Measured (2026-12-31)
 
-12 verdicts on held-out cases with production's settings and the live demo's model, `gemini-3.5-flash-lite`, from a GitHub Actions runner. One call was given a timeout too short to answer, to see whether the trace alone shows a failure.
+12 verdicts on held-out cases with production's settings and the live demo's model at the time, `gemini-3.5-flash-lite`, from a GitHub Actions runner. One call was given a timeout too short to answer, to see whether the trace alone shows a failure.
 
 | | |
 |---|---|
@@ -51,6 +51,10 @@ failed:
 ```
 
 The model call is all of the time. Output is priced at more than eight times the input, so the wording costs more than the facts: in the slowest call, 316 output tokens cost six times as much as 421 input tokens.
+
+## The same run on `gemini-3.1-flash-lite` (2027-01-01)
+
+Median 1,015 ms, 95th percentile 1,212 ms, $0.00059 on average per answered verdict (11 answered, 1 planted failure). The demo moved to this model the same day.
 
 ## Limits
 
