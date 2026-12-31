@@ -59,7 +59,7 @@ class GeminiClient
     }
     response = nil
     @models.each_with_index do |name, index|
-      response = post("#{BASE_URL}/models/#{name}:generateContent", body)
+      response = generate_content(name, body)
       @model = name
       break
     rescue Error => e
@@ -88,6 +88,24 @@ class GeminiClient
   end
 
   private
+
+  # One span per model tried, so a fallback or a retry shows as its own call. Attribute names follow OpenTelemetry's
+  # GenAI conventions (status: Development). The prompt and the answer are not recorded.
+  def generate_content(name, body)
+    attributes = { "gen_ai.operation.name" => "generate_content", "gen_ai.provider.name" => "gcp.gemini", "gen_ai.request.model" => name }
+    OpenTelemetry.tracer_provider.tracer("sentrix.gemini").in_span("generate_content #{name}", attributes: attributes, kind: :client) do |span|
+      response = post("#{BASE_URL}/models/#{name}:generateContent", body)
+      if (usage = JSON.parse(response.body)["usageMetadata"])
+        # Thinking tokens are billed as output.
+        span.add_attributes("gen_ai.usage.input_tokens" => usage["promptTokenCount"].to_i,
+                            "gen_ai.usage.output_tokens" => usage["candidatesTokenCount"].to_i + usage["thoughtsTokenCount"].to_i)
+      end
+      response
+    rescue Error => e
+      span.set_attribute("error.type", (e.status || e.cause&.class || e.class).to_s)
+      raise
+    end
+  end
 
   def post(url, body)
     uri = URI(url)

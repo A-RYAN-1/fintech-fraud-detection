@@ -91,7 +91,7 @@ This project began before the hackathon period as a rules-based risk-scoring app
 | Product and UX | A public tour with live counts and one-click sandbox sign-in, a guided path through the demo for each role, a redesigned case card (signal cards, tabbed investigation, decision bar), and a design pass over the whole app | [#99](../../pull/99), [#100](../../pull/100), [#101](../../pull/101), [#102](../../pull/102), [#103](../../pull/103), [#104](../../pull/104) |
 | AI resilience | Fallback Gemini models when one is out of quota or busy, a 20 s wait for reviewer-started calls, the analyst's read of held demo cases, no rate on the Feedback page below 5 decisions | [#106](../../pull/106), [#107](../../pull/107), [#108](../../pull/108) |
 
-Measured, with the source page for each: on 40 held-out cases the AI analyst agrees with the label in 34 against 29 for the rules alone, with overlapping intervals (71 to 93% and 57 to 84%), so a likely gain and not a proven one ([docs/ai-evaluation.md](docs/ai-evaluation.md)); the grounding check accepted 10 of 10 faithful texts and rejected 12 of 12 planted fabrications in its synthetic corpus ([docs/analyst-grounding.md](docs/analyst-grounding.md)); list and staff pages stay flat to 40 requests a second at 0.5 CPU with no server errors ([docs/performance.md](docs/performance.md)). Not claimed: a live rejection rate for the AI, an accuracy gain from similar cases (equal to the baseline on 9 cases), or any figure from the demo reviewer decisions, which are scripted.
+Measured, with the source page for each: on 40 held-out cases the AI analyst agrees with the label in 34 against 29 for the rules alone, with overlapping intervals (71 to 93% and 57 to 84%), so a likely gain and not a proven one, and the model the live demo runs scores 31 ([docs/ai-evaluation.md](docs/ai-evaluation.md)); a verdict took 1.0 s at the median and would cost $0.0009 at the paid price, over 12 traced calls ([docs/analyst-tracing.md](docs/analyst-tracing.md)); the grounding check accepted 10 of 10 faithful texts and rejected 12 of 12 planted fabrications in its synthetic corpus ([docs/analyst-grounding.md](docs/analyst-grounding.md)); list and staff pages stay flat to 40 requests a second at 0.5 CPU with no server errors ([docs/performance.md](docs/performance.md)). Not claimed: a live rejection rate for the AI, an accuracy gain from similar cases (equal to the baseline on 9 cases), or any figure from the demo reviewer decisions, which are scripted.
 
 To try it: open the [tour](https://fintech-fraud-detection-aryan.vercel.app/tour) and sign in as the customer, reviewer or admin with one click; a guide bar then walks each role through the app page by page. As Admin, open Agents for four mandates and Review Queue for a payment an agent made from an unused device. `bin/rails demo:traffic` seeds that data locally and `bin/rails demo:clean` removes it.
 
@@ -168,7 +168,9 @@ Things to try in the first two minutes (the guide bar at the top of each page fo
   drafted case narrative saved to the audit trail. A grounding check replaces any text that names a number, rule or
   identifier not in the facts. Behind a token bucket, a circuit breaker, one retry and fallback models; the payment
   verdict waits at most 8 s, a reviewer's question 20 s, and a failure falls back to rules only
-  ([docs/analyst-resilience.md](docs/analyst-resilience.md), [docs/ask-analyst.md](docs/ask-analyst.md)).
+  ([docs/analyst-resilience.md](docs/analyst-resilience.md), [docs/ask-analyst.md](docs/ask-analyst.md)). Every call is
+  an OpenTelemetry trace with its steps, time, tokens and errors, and never the case facts
+  ([docs/analyst-tracing.md](docs/analyst-tracing.md)).
 - **Review queue and roles**: a case card per held payment (signal cards, tabs for asking the analyst, similar cases,
   the narrative and linked accounts, a decision bar); analyst, reviewer and admin roles with decision limits;
   four-eyes approval above a limit and for refunds.
@@ -485,6 +487,7 @@ Local runs need nothing beyond the defaults above: `compose.yaml` sets the backe
 | `GEMINI_API_KEY` | Gemini API key; without it the analyst is off and the rules decide alone | for the analyst |
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS` | Main model (default `gemini-3.1-flash-lite`) and a comma-separated list tried in order when a model refuses | optional |
 | `AI_ANALYST_ENABLED` | `false` switches the analyst off | optional |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Sends the analyst's traces to an OpenTelemetry backend; without it they go to the JSON log only | optional |
 | `SOLID_QUEUE_IN_PUMA` | `true` runs background jobs inside the web process | optional |
 | `SMTP_ADDRESS`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Mail server for the emails; without `SMTP_USERNAME` mail is skipped | optional |
 | `RAILS_LOG_LEVEL` | Log level | optional |
@@ -539,7 +542,8 @@ free tiers since 2026-10-15. Checked live that day: sign-in, session cookie, tra
 - The PayPal webhook receiver is tested, but production has not yet recorded a signed live delivery.
 - The AI analyst can be talked out of a hold by text planted in its facts: in a benchmark the live prompt held 34 of 80 times.
   No text a customer writes reaches it today and its verdict cannot release a payment ([docs/ai-evaluation.md](docs/ai-evaluation.md#planted-instructions)).
-- The analyst benchmark ran on `gemini-3.1-flash-lite`; the live demo uses a different Gemini model.
+- The live demo runs `gemini-3.5-flash-lite`, which scored 31 of 40 in the benchmark against 34 for `gemini-3.1-flash-lite`, no
+  better than the rules and risk model together, and changed its answer between runs in 8 cases of 40.
 - The Gemini free tier has a small daily quota per model; when every model refuses, the analyst falls back to the
   rules-only text and says so.
 - CI runs the tests and the build only; lint, Brakeman and bundler-audit join once their existing findings are fixed.
@@ -556,6 +560,7 @@ free tiers since 2026-10-15. Checked live that day: sign-in, session cookie, tra
 - [x] Admin API for the users and audit-log pages (2026-10-22)
 - [x] Risk rules editable by an admin, audited, with defaults and limits (2026-10-22)
 - [x] Held-out benchmark of the AI analyst with planted instructions (2026-12-31)
+- [x] Traces of every AI analyst call (2026-12-31)
 - [ ] Confirm the weekly report schedule (`config/recurring.yml`) runs in production
 
 ## Credits

@@ -1,0 +1,71 @@
+name: AI traces
+
+# Traces 12 real analyst calls into Jaeger and reports latency, tokens, cost, the slowest call and every failed one.
+# Manual, because every run spends free-tier quota.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Gemini model to trace
+        default: gemini-3.5-flash-lite
+  push:
+    branches: ["trace/**"]
+
+permissions:
+  contents: read
+
+# Shares the free-tier quota with the benchmark (ai-eval.yml).
+concurrency:
+  group: ai-eval
+  cancel-in-progress: false
+
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      jaeger:
+        image: jaegertracing/jaeger:2.23.0
+        ports: ["4318:4318", "16686:16686"]
+    env:
+      RAILS_ENV: test
+      DATABASE_HOST: localhost
+      DATABASE_USER: postgres
+      DATABASE_PASSWORD: postgres
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ inputs.model || 'gemini-3.5-flash-lite' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+          working-directory: backend
+      - name: Prepare the test database
+        run: bin/rails db:test:prepare
+      - name: Trace the analyst
+        run: bin/rails ai:trace
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4318
+      - name: Report from the traces alone
+        run: |
+          curl -fsS -G http://localhost:16686/api/v3/traces -o "$RUNNER_TEMP/traces.json" \
+            -d query.serviceName=sentrix-api -d query.searchDepth=100 \
+            -d "query.startTimeMin=$(date -u -d '1 hour ago' +%FT%TZ)" -d "query.startTimeMax=$(date -u +%FT%TZ)"
+          TRACES="$RUNNER_TEMP/traces.json" bin/rails ai:trace_report | tee "$RUNNER_TEMP/report.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-traces-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/traces.json
+            ${{ runner.temp }}/report.txt
