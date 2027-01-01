@@ -40,4 +40,21 @@ class PaypalWebhooksTest < ActionDispatch::IntegrationTest
   test "the webhook path is not part of the general per-address throttle" do
     assert_equal "/api/v1/paypal/webhooks", Rack::Attack::WEBHOOK_PATH
   end
+
+  test "an event PayPal vouches for is recorded, and the same event again is a duplicate" do
+    settings = { "PAYPAL_WEBHOOK_ID" => "W", "PAYPAL_CLIENT_ID" => "id", "PAYPAL_CLIENT_SECRET" => "secret" }
+    before = ENV.to_h.slice(*settings.keys)
+    ENV.update(settings)
+    paypal = Object.new
+    def paypal.verify_webhook(**) = true
+    event = { id: "WH-7", event_type: "PAYMENT.CAPTURE.COMPLETED", resource: { id: "C-1" } }.to_json
+
+    replace_class_method(PaypalClient, :new, ->(*) { paypal }) do
+      outcomes = Array.new(2) { post_event(event); assert_response(:success); body.dig("data", "outcome") }
+      assert_equal %w[recorded duplicate], outcomes
+    end
+    assert_equal 1, WebhookEvent.where(event_id: "WH-7").count
+  ensure
+    settings.each_key { |key| before[key] ? ENV[key] = before[key] : ENV.delete(key) }
+  end
 end

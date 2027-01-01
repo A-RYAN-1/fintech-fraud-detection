@@ -29,4 +29,12 @@ class NotificationsControllerTest < ActionDispatch::IntegrationTest
     end
     assert_response :success
   end
+
+  test "clearing all notifications hides mine and leaves other people's" do
+    other = Notification.create!(user: users(:reviewer), title: "T", message: "M")
+    delete "/api/v1/notifications/destroy_all"
+    assert_response :success
+    assert_empty @user.notifications.reload
+    assert Notification.exists?(other.id)
+  end
 end
