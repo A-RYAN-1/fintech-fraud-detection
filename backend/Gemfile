@@ -64,8 +64,9 @@ group :development, :test do
   gem "rspec-rails", "~> 6.0"
   gem "factory_bot_rails", "~> 6.2"
   gem "faker", "~> 3.8"
-  # Checks every request and response of the integration tests against public/openapi.yaml
-  gem "openapi_first", "~> 4.6", require: false
+  # Checks every request and response of the integration tests against public/openapi.yaml.
+  # 3.3 is the last version for Ruby 3.2.
+  gem "openapi_first", "~> 3.3.0", require: false
 
   # Audits gems for known security defects (use config/bundler-audit.yml to ignore issues)
   gem "bundler-audit", require: false

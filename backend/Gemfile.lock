@@ -247,11 +247,14 @@ GEM
       racc (~> 1.4)
     nokogiri (1.19.4-x86_64-linux-musl)
       racc (~> 1.4)
-    openapi_first (4.6.0)
+    openapi_first (3.3.0)
       drb (~> 2.0)
       hana (~> 1.3)
       json_schemer (>= 2.1, < 3.0)
+      openapi_parameters (>= 0.10.0, < 2.0)
       rack (>= 2.2, < 4.0)
+    openapi_parameters (0.12.0)
+      rack (>= 2.2)
     opentelemetry-api (1.8.0)
       logger
     opentelemetry-common (0.23.0)
@@ -476,7 +479,7 @@ DEPENDENCIES
   kamal
   kaminari (~> 1.2)
   neighbor (~> 0.6)
-  openapi_first (~> 4.6)
+  openapi_first (~> 3.3.0)
   opentelemetry-exporter-otlp (~> 0.30)
   opentelemetry-sdk (~> 1.0)
   pg (~> 1.7)
@@ -595,7 +598,8 @@ CHECKSUMS
   nokogiri (1.19.4-x86_64-darwin) sha256=7fd17057d3e1f00e9954a74b3cd76595d3d4a5ef233b7ed9599047c204f70551
   nokogiri (1.19.4-x86_64-linux-gnu) sha256=379fae440b28915e3f19d752ce2dcf8465ed2b2fbefd2a7ca0dd497bc981a06a
   nokogiri (1.19.4-x86_64-linux-musl) sha256=17dfb7c1fa194ae02fbf7c51a7afc8d278045ab3fdacfd86f91d02d7b274470b
-  openapi_first (4.6.0) sha256=1d51b36875b336f00afb256fa93fecafad6a2f4f2c6328bfa776c413abd0abaf
+  openapi_first (3.3.0) sha256=ae7f0ef8cfd0fb3889083c7cb46eded22fc5412718221f9a87f2d546b327a7d3
+  openapi_parameters (0.12.0) sha256=16578e5fb010d8c34181ea174f24ca26895449d68dbec8fd658b24ad572f88e6
   opentelemetry-api (1.8.0) sha256=3af51183daf0f56a164bc1579782245be70a40678566b9a393cbe5af28ea87c6
   opentelemetry-common (0.23.0) sha256=da721190479d57bae0ad2207468f47f3e2c3b9a91024b5bc32c9d280183eb32c
   opentelemetry-exporter-otlp (0.32.0) sha256=fd4c77a07bb96919e8ff8bbd19ed96d07cac1e368d8e920af2bf2ab02bfb1ec3

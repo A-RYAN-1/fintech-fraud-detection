@@ -24,7 +24,6 @@ OpenapiFirst::Test.setup do |test|
   test.ignore_request_error { |request| outside.call(request) }
   test.ignore_response_error { |_response, request| outside.call(request) }
   test.skip_response_coverage { |response| !response.status.to_s.start_with?("2") }
-  test.coverage_reporter = OpenapiFirst::Test::Coverage::TerminalReporter
   test.report_coverage = :warn
 end
 
