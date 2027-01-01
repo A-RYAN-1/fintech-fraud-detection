@@ -28,8 +28,14 @@ OpenapiFirst::Test.setup do |test|
   test.ignore_request_error { |request| outside.call(request) }
   test.ignore_response_error { |_response, request| outside.call(request) }
   test.skip_response_coverage { |response| !response.status.to_s.start_with?("2") }
-  # In CI every documented request and successful response must be met by some test. Running one file only reports.
-  test.report_coverage = ENV["CI"] ? true : :warn
+  test.report_coverage = :warn
+end
+
+# In CI every documented request and successful response must be met by some test. The gem has a setting for this, but
+# Minitest exits after it and replaces its exit status.
+Minitest.after_run do
+  coverage = OpenapiFirst::Test::Coverage.result.coverage
+  abort "Only #{coverage.round(1)}% of public/openapi.yaml is met by a test" if ENV["CI"] && coverage < 100
 end
 
 module ActiveSupport
