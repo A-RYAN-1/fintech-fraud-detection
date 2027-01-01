@@ -8,11 +8,20 @@ require "openapi_first"
 OpenapiFirst::Test.setup do |test|
   outside = ->(request) { !request.path.start_with?("/api/") }
 
-  test.register(Rails.root.join("public/openapi.yaml").to_s)
+  # Rails reads form bodies like JSON and most tests post forms, but the document offers only JSON. A content type it
+  # does not know would skip the response check, so the tests use a copy that names the type they send.
+  document = YAML.load_file(Rails.root.join("public/openapi.yaml"))
+  document["paths"].except("/api/v1/paypal/webhooks").each_value do |operations|
+    operations.each_value do |operation|
+      content = operation.is_a?(Hash) && operation.dig("requestBody", "content")
+      content["application/x-www-form-urlencoded"] = content.delete("application/json") if content
+    end
+  end
+
+  test.register(OpenapiFirst.parse(document))
   test.observe(Rails.application)
   test.ignored_unknown_status = []
-  # Most tests post forms, which Rails reads like JSON; the document offers only JSON.
-  test.ignore_request_error { |request| outside.call(request) || request.error&.type == :unsupported_media_type }
+  test.ignore_request_error { |request| outside.call(request) }
   test.ignore_response_error { |_response, request| outside.call(request) }
   test.skip_response_coverage { |response| !response.status.to_s.start_with?("2") }
   test.coverage_reporter = OpenapiFirst::Test::Coverage::TerminalReporter
