@@ -221,6 +221,12 @@ Things to try in the first two minutes (the guide bar at the top of each page fo
 - **Audit log** of every decision and every piece of feedback, and of every role or status change an admin makes.
 - **Admin API** (`/api/v1/admin`): admins and managers list users with filters and pagination; admins suspend or reactivate an account and change a role, each change written to the audit log, and read the audit log itself. Admins also tune the risk rules (thresholds, points, multipliers) with an audited change and a reset to defaults; managers can read them. A suspended user's open session ends on its next request.
 - **Weekly report** job (`WeeklyReportJob`) that emails each customer a summary of their last 7 days.
+- **API reference** at [`/api-docs/`](https://fintech-fraud-detection-aryan.vercel.app/api-docs/): all 66 operations in
+  Swagger UI, with try-it-out against the demo. Each request the integration tests make is checked against the same
+  file, and CI fails when an answer differs from it or when a documented request or success answer has no test:
+
+  <img src="docs/images/sentrix-api-docs.png" width="90%" alt="The API reference: how to sign in, the answer format, retries and limits, then the payment operations">
+
 - **Analytics API and dashboard**: totals by outcome, volume over 7, 30 or 90 days, risk distribution,
   a day-by-hour heatmap, score ranges, top triggered rules and high-risk payments, filterable by
   period, status and payment method.
@@ -382,7 +388,8 @@ frontend/                        React + TypeScript (Vite)
   src/store/, src/hooks/         Redux Toolkit store, TanStack Query hooks
 ```
 
-API documentation: the [OpenAPI specification](backend/public/openapi.yaml) and the
+API documentation: the [API reference](https://fintech-fraud-detection-aryan.vercel.app/api-docs/), its
+[OpenAPI file](backend/public/openapi.yaml) and the
 [Postman collection](backend/postman/MASTER_COLLECTION.json).
 
 </details>
@@ -391,7 +398,7 @@ API documentation: the [OpenAPI specification](backend/public/openapi.yaml) and 
 
 | Area | What is in place |
 |---|---|
-| Tests | Backend: 92 Minitest runs (298 assertions, 2026-10-22) over models, the risk evaluator, integration tests of auth, transactions, notifications, analytics, the admin API and the editable rules, and mailers. Frontend: 174 Vitest tests in 23 files (UI components, hooks, Redux slices, form schemas, utils), all passing on 2026-10-15 |
+| Tests | Backend: 526 Minitest runs (2,252 assertions, 2027-01-01) over models, the risk evaluator, integration tests of auth, transactions, notifications, analytics, the admin API and the editable rules, and mailers. Frontend: 174 Vitest tests in 23 files (UI components, hooks, Redux slices, form schemas, utils), all passing on 2026-10-15 |
 | Security | Session in an httpOnly, Secure, SameSite=None cookie; CORS and Rails host authorization limited to the frontend origin; `SECRET_KEY_BASE` from the environment, never committed; secrets only in `.example` files |
 | Consistency | Each decision and its side effects are written in one database transaction |
 | CI | GitHub Actions on every push and pull request: Minitest against PostgreSQL 16, Vitest, the TypeScript check and the production build (`.github/workflows/ci.yml`); CodeQL for Ruby, TypeScript and the workflows; Dependabot version updates, grouped weekly |
@@ -547,6 +554,8 @@ free tiers since 2026-10-15. Checked live that day: sign-in, session cookie, tra
 - The Gemini free tier has a small daily quota per model; when every model refuses, the analyst falls back to the
   rules-only text and says so.
 - CI runs the tests and the build only; lint, Brakeman and bundler-audit join once their existing findings are fixed.
+- The API reference page keeps Swagger UI's own look, with its low-contrast version labels and nested buttons (axe,
+  2027-01-01).
 - Ruby 3.2 is past end of life, and `bundler-audit` reports advisories in the locked gems.
 
 **Planned**
@@ -561,6 +570,7 @@ free tiers since 2026-10-15. Checked live that day: sign-in, session cookie, tra
 - [x] Risk rules editable by an admin, audited, with defaults and limits (2026-10-22)
 - [x] Held-out benchmark of the AI analyst with planted instructions (2026-12-31)
 - [x] Traces of every AI analyst call (2026-12-31)
+- [x] API reference for every endpoint, checked by the tests (2027-01-01)
 - [ ] Confirm the weekly report schedule (`config/recurring.yml`) runs in production
 
 ## Credits
