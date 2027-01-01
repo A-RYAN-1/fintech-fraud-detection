@@ -9,12 +9,16 @@ OpenapiFirst::Test.setup do |test|
   outside = ->(request) { !request.path.start_with?("/api/") }
 
   # Rails reads form bodies like JSON and most tests post forms, but the document offers only JSON. A content type it
-  # does not know would skip the response check, so the tests use a copy that names the type they send.
+  # does not know would skip the response check, so the tests use a copy that names the type they send. Every form value
+  # is text, so the copy takes text for a number or a boolean.
   document = YAML.load_file(Rails.root.join("public/openapi.yaml"))
   document["paths"].except("/api/v1/paypal/webhooks").each_value do |operations|
     operations.each_value do |operation|
       content = operation.is_a?(Hash) && operation.dig("requestBody", "content")
-      content["application/x-www-form-urlencoded"] = content.delete("application/json") if content
+      next unless content
+
+      json = content.delete("application/json").to_json
+      content["application/x-www-form-urlencoded"] = JSON.parse(json.gsub(/"type":"(integer|boolean)"/, '"type":["\\1","string"]'))
     end
   end
 
@@ -24,7 +28,8 @@ OpenapiFirst::Test.setup do |test|
   test.ignore_request_error { |request| outside.call(request) }
   test.ignore_response_error { |_response, request| outside.call(request) }
   test.skip_response_coverage { |response| !response.status.to_s.start_with?("2") }
-  test.report_coverage = :warn
+  # In CI every documented request and successful response must be met by some test. Running one file only reports.
+  test.report_coverage = ENV["CI"] ? true : :warn
 end
 
 module ActiveSupport

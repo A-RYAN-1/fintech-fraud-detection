@@ -91,4 +91,26 @@ class RuleProposalsTest < ActionDispatch::IntegrationTest
     post "/api/v1/admin/rule_proposals", params: { transaction_id: SecureRandom.uuid }
     assert_response :not_found
   end
+
+  test "a draft asked for from an overridden payment is returned and the live rule stays" do
+    RuleProposal.delete_all
+    FraudEvaluation.delete_all
+    Transaction.delete_all
+    customer = users(:second_admin)
+    customer.devices.create!(device_id: "trusted", first_seen_at: 2.days.ago)
+    3.times do |i|
+      paid = customer.transactions.create!(amount: 100, payment_method: "wallet", device_id: "trusted", status: "SUCCESS", created_at: (3 - i).hours.ago)
+      FraudEvaluation.create!(financial_transaction: paid, risk_score: 0, ml_score: 0.0)
+    end
+    held = customer.transactions.create!(amount: 250, payment_method: "wallet", device_id: "other", status: "FLAGGED", risk_score: 50, paypal_status: "HELD", created_at: 1.minute.ago)
+    FraudEvaluation.create!(financial_transaction: held, risk_score: 50, ml_score: 0.0, rules_triggered: "AMOUNT_DEVIATION_LOW,UNTRUSTED_DEVICE",
+                            human_label: "approve", label_source: "decision", labeled_by: users(:reviewer), labeled_at: Time.current)
+
+    login_as(users(:analyst))
+    assert_difference("RuleProposal.count", 1) { post "/api/v1/admin/rule_proposals", params: { transaction_id: held.id } }
+    assert_response :created
+    draft = JSON.parse(response.body)["data"]
+    assert_equal [ "pending", "false_alarm", held.id ], draft.values_at("status", "trigger_kind", "transaction_id")
+    assert_equal draft["current_value"], draft["live_value"]
+  end
 end
